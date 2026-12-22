@@ -82,7 +82,9 @@ A `v*` tag runs `.github/workflows/release.yml`. It builds the desktop app on ma
 
 On an up-to-date, clean `main`, run `scripts/release.sh [patch|minor|major|X.Y.Z] ["what changed"]` (patch by default). It shows the new version and commit message and asks for confirmation (`y`); then it bumps `version` in `apps/desktop`, `apps/terminal` and `packages/core` `package.json`, commits `chore: release X.Y.Z (what changed)` to `main`, pushes it, tags `vX.Y.Z` and pushes the tag. Anything but `y` aborts with nothing changed. Passing the current version skips the bump and only tags it.
 
-Required repo secrets: `NPM_TOKEN`, `MYSTICALS_GOOGLE_CLIENT_ID`, `MYSTICALS_GOOGLE_CLIENT_SECRET` (one Desktop-app OAuth client shared by both apps). Optional: `MYSTICALS_POSTHOG_KEY` (no telemetry without it).
+Required repo secrets: `MYSTICALS_GOOGLE_CLIENT_ID`, `MYSTICALS_GOOGLE_CLIENT_SECRET` (one Desktop-app OAuth client shared by both apps). Optional: `MYSTICALS_POSTHOG_KEY` (no telemetry without it).
+
+npm publishing uses trusted publishing (OIDC), so there is no npm token. On npmjs.com the `mysticals` package has a GitHub Actions trusted publisher for `a1exalexander/mysticals`, workflow `release.yml`, with `npm publish` allowed. If you rename `release.yml` or move the repo, update the trusted publisher too. A new trusted publisher must publish within 48 hours or it expires.
 
 macOS signing and notarization secrets (all required, the macOS job fails without them):
 

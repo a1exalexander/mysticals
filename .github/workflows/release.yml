@@ -109,8 +109,13 @@ jobs:
   npm:
     needs: publish
     runs-on: ubuntu-latest
+    # npm trusted publishing: GitHub's OIDC token replaces NPM_TOKEN.
+    # The trusted publisher on npmjs.com must name this file (release.yml).
+    permissions:
+      contents: read
+      id-token: write
     env:
-      # prepublishOnly rebuilds dist/cli.js, so the client and PostHog key must be in the publish step's env.
+      # The build bakes in the Google client and PostHog key, so they must be in this job's env.
       MYSTICALS_GOOGLE_CLIENT_ID: ${{ secrets.MYSTICALS_GOOGLE_CLIENT_ID }}
       MYSTICALS_GOOGLE_CLIENT_SECRET: ${{ secrets.MYSTICALS_GOOGLE_CLIENT_SECRET }}
       MYSTICALS_POSTHOG_KEY: ${{ secrets.MYSTICALS_POSTHOG_KEY }}
@@ -127,12 +132,17 @@ jobs:
         run: test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./apps/terminal/package.json').version")"
       - name: Check Google OAuth secrets are set
         run: test -n "$MYSTICALS_GOOGLE_CLIENT_ID" && test -n "$MYSTICALS_GOOGLE_CLIENT_SECRET" || { echo "::error::MYSTICALS_GOOGLE_CLIENT_ID/SECRET secrets are empty"; exit 1; }
-      - name: Publish (builds via prepublishOnly)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Trusted publishing needs npm 11.5.1+; Node 22 ships npm 10.
+      - name: Update npm
+        run: npm install -g npm@^11.5.1
+      - name: Build and publish
         run: |
           if npm view "mysticals@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
             echo "mysticals@${GITHUB_REF_NAME#v} is already on npm, skipping"
-          else
-            pnpm --filter mysticals publish --no-git-checks --access public
+            exit 0
           fi
+          pnpm --filter mysticals build
+          # pnpm pack swaps workspace:* for real versions; npm publish then signs in with OIDC.
+          mkdir -p "$RUNNER_TEMP/npm"
+          (cd apps/terminal && pnpm pack --pack-destination "$RUNNER_TEMP/npm")
+          npm publish "$RUNNER_TEMP"/npm/mysticals-*.tgz --access public
